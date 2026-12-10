@@ -274,7 +274,8 @@ class YouTubeRepo(context: Context) {
             viewOffsetMs = 0,
             posterUrl = thumb,
             landscapeUrl = thumb,
-            backdropUrl = thumb,
+            // Grösstes Vorschaubild; fehlt es, zeigt der Hintergrund das kleine weichgezeichnet
+            backdropUrl = "https://i.ytimg.com/vi/$videoId/maxresdefault.jpg",
             resolution = "",
             audio = "",
             summary = lines.joinToString("  ·  ")
@@ -290,7 +291,7 @@ class YouTubeRepo(context: Context) {
 
     private fun simpleItem(videoId: String, title: String, channel: String, info: String, thumb: String) = PlexItem(
         serverId = "youtube", ratingKey = videoId, type = "youtube", title = title, subtitle = channel,
-        year = "", durationMs = 0, viewOffsetMs = 0, posterUrl = thumb, landscapeUrl = thumb, backdropUrl = thumb,
+        year = "", durationMs = 0, viewOffsetMs = 0, posterUrl = thumb, landscapeUrl = thumb, backdropUrl = "https://i.ytimg.com/vi/$videoId/maxresdefault.jpg",
         resolution = "", audio = "", summary = listOf(channel, info).filter { it.isNotEmpty() }.joinToString("  ·  ")
     )
 

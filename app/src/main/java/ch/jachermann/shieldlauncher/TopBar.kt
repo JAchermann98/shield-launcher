@@ -38,6 +38,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
@@ -105,9 +107,12 @@ fun TopBar(
         BasicText(time, style = TextStyle(color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold))
         Spacer(Modifier.width(18.dp))
         // Bereiche: Plex (Start/Filme/Serien) und YouTube. Erneutes Drücken auf YouTube öffnet SmartTube selbst.
-        PillButton("Plex", m("plex"), selected = !tab.isYouTube) { if (tab.isYouTube) onTab(Tab.START) }
+        // Erster Klick wechselt in den Bereich, im aktiven Bereich öffnet ein Klick die App
+        PillButton("Plex", m("plex"), selected = !tab.isYouTube, focusedLabel = if (!tab.isYouTube) "Plex öffnen ↗" else null) {
+            if (tab.isYouTube) onTab(Tab.START) else launchApp(context, listOf("com.plexapp.android"))
+        }
         Spacer(Modifier.width(6.dp))
-        PillButton("YouTube", m("yt"), selected = tab.isYouTube) { if (tab.isYouTube) launchYouTube(context) else onTab(Tab.YOUTUBE) }
+        PillButton("YouTube", m("yt"), selected = tab.isYouTube, focusedLabel = if (tab.isYouTube) "YouTube öffnen ↗" else null) { if (tab.isYouTube) launchYouTube(context) else onTab(Tab.YOUTUBE) }
         Spacer(Modifier.width(6.dp))
         PillButton("Alle Apps", m("apps")) { onApps() }
         Spacer(Modifier.weight(1f))
@@ -148,11 +153,12 @@ fun TopBar(
 fun clock(): String = SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date())
 
 @Composable
-fun PillButton(label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
+fun PillButton(label: String, modifier: Modifier = Modifier, selected: Boolean = false, focusedLabel: String? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val isFocused by src.collectIsFocusedAsState()
     Box(
         modifier
+            .animateContentSize(tween(220))
             .clip(RoundedCornerShape(50))
             .background(
                 when {
@@ -164,7 +170,8 @@ fun PillButton(label: String, modifier: Modifier = Modifier, selected: Boolean =
             .clickable(interactionSource = src, indication = null) { onClick() }
             .padding(horizontal = 13.dp, vertical = 6.dp)
     ) {
-        BasicText(label, style = TextStyle(color = if (isFocused) Bg else TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
+        // Mit Cursor darauf kann ein anderer Text zeigen, was ein Klick jetzt tut (z. B. "Plex öffnen ↗")
+        BasicText(if (isFocused && focusedLabel != null) focusedLabel else label, style = TextStyle(color = if (isFocused) Bg else TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
     }
 }
 

@@ -288,7 +288,7 @@ class PlexRepo(context: Context) {
             viewOffsetMs = m.optLong("viewOffset"),
             posterUrl = img(s, poster, 220, 330),
             landscapeUrl = img(s, landscape, 400, 225),
-            backdropUrl = img(s, backdrop, 1280, 720),
+            backdropUrl = img(s, backdrop, 1920, 1080),
             resolution = res,
             audio = audio,
             summary = m.optString("summary"),

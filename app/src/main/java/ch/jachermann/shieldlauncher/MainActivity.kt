@@ -510,7 +510,9 @@ fun HomeRoot(
 
 @Composable
 fun Backdrop(focusState: MutableState<PlexItem?>, dim: Boolean) {
-    val target = focusState.value?.backdropUrl
+    // Hintergrundbild, sonst das Poster (wird dann weichgezeichnet)
+    val item = focusState.value
+    val target = item?.let { (it.backdropUrl ?: it.posterUrl ?: it.landscapeUrl)?.let { u -> u to (it.landscapeUrl ?: it.posterUrl ?: u) } }
     var shown by remember { mutableStateOf(target) }
     LaunchedEffect(target) {
         if (target != shown) {
@@ -520,9 +522,9 @@ fun Backdrop(focusState: MutableState<PlexItem?>, dim: Boolean) {
     }
     val dimAlpha by animateFloatAsState(if (dim) 0.55f else 0f, tween(400), label = "dim")
     Box(Modifier.fillMaxSize()) {
-        Crossfade(targetState = shown, animationSpec = tween(550), label = "backdrop") { url ->
-            if (url != null) {
-                AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Crossfade(targetState = shown, animationSpec = tween(550), label = "backdrop") { pair ->
+            if (pair != null) {
+                BackdropImage(pair.first, pair.second)
             } else {
                 Box(Modifier.fillMaxSize().background(Color(0xFF141925)))
             }
@@ -538,5 +540,51 @@ fun Backdrop(focusState: MutableState<PlexItem?>, dim: Boolean) {
             )
         )
         Box(Modifier.fillMaxSize().background(Bg.copy(alpha = dimAlpha)))
+    }
+}
+
+/**
+ * Zeigt ein Hintergrundbild scharf, wenn es gross genug und im Querformat ist.
+ * Sonst (Poster, kleines YouTube-Bild, Fehler) eine weichgezeichnete Version als ruhige Farbfläche.
+ * Weichzeichnen: Bild winzig laden und hochskalieren, funktioniert auch unter Android 11.
+ */
+@Composable
+private fun BackdropImage(url: String, fallback: String) {
+    val context = LocalContext.current
+    var soft by remember(url) { mutableStateOf<String?>(null) }
+    var sharpReady by remember(url) { mutableStateOf(false) }
+    val sharpAlpha by animateFloatAsState(if (sharpReady && soft == null) 1f else 0f, tween(350), label = "sharp")
+    Box(Modifier.fillMaxSize()) {
+        soft?.let { src ->
+            AsyncImage(
+                model = coil.request.ImageRequest.Builder(context)
+                    .data(src)
+                    .size(64, 36)
+                    .precision(coil.size.Precision.EXACT)
+                    .memoryCacheKey("$src#soft")
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.12f; scaleY = 1.12f }
+            )
+            Box(Modifier.fillMaxSize().background(Bg.copy(alpha = 0.25f)))
+        }
+        if (soft == null) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = sharpAlpha },
+                onSuccess = { st ->
+                    val d = st.result.drawable
+                    val w = d.intrinsicWidth
+                    val h = d.intrinsicHeight.coerceAtLeast(1)
+                    // Zu klein oder kein Breitbild (z. B. Poster): weich statt grob zugeschnitten
+                    if (w in 1 until 900 || w.toFloat() / h < 1.5f) soft = url else sharpReady = true
+                },
+                onError = { soft = fallback }
+            )
+        }
     }
 }
